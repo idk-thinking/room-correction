@@ -1,0 +1,52 @@
+Quiero construir una app de corrección acústica de audio, similar a Dirac Live, 
+pero como proyecto propio. Aquí está el contexto completo:
+
+OBJETIVO
+Una app que mida la respuesta acústica de una sala/altavoces con un sweep de 
+frecuencia, calcule un filtro FIR de corrección (magnitud + fase), y lo aplique 
+en tiempo real al audio reproducido.
+
+STACK
+- Lenguaje principal: Python
+- Captura/reproducción de audio: librería sounddevice
+- Análisis DSP: scipy (fft, signal), numpy, y pyroomacoustics para utilidades 
+  de respuesta al impulso
+- Motor de convolución en tiempo real: NO reinventar esto — usar CamillaDSP 
+  (ya existente, se instala aparte) y generar/exportar el filtro FIR en el 
+  formato que CamillaDSP puede cargar, junto con su archivo de configuración YAML
+- UI: una app web local simple (FastAPI de backend + frontend básico) que 
+  permita disparar la medición, ver gráficas antes/después de la respuesta 
+  en frecuencia, y cargar el filtro resultante
+
+ESTRUCTURA DE CARPETAS
+room-correction/
+├── analyzer/
+│   ├── capture.py            # reproduce el sweep y graba simultáneamente
+│   ├── deconvolution.py      # extrae la respuesta al impulso vía FFT
+│   ├── ir_analysis.py        # separa fase mínima/excedente, aplica ventaneo temporal
+│   ├── filter_design.py      # suavizado psicoacústico (1/N octava) y diseño del FIR final
+│   ├── export_camilladsp.py  # exporta el filtro y genera el config YAML de CamillaDSP
+│   └── plots.py              # gráficas de respuesta en frecuencia antes/después
+├── runtime/
+│   └── camilladsp_config.yml
+├── ui/
+│   └── (backend FastAPI + frontend simple)
+├── filters/
+├── measurements/
+└── README.md
+
+FASE 1 (empezar por aquí)
+Implementar solo analyzer/capture.py y analyzer/deconvolution.py:
+1. Generar un sine sweep logarítmico de medición (ej. 20Hz-20kHz, unos segundos)
+2. Reproducirlo y grabarlo simultáneamente con sounddevice
+3. Deconvolucionar la grabación contra el sweep original para obtener la 
+   respuesta al impulso
+4. Graficar la respuesta en frecuencia resultante con matplotlib
+
+RESTRICCIONES DE CÓDIGO
+- No incluir comentarios en el código
+- Priorizar código claro y bien nombrado en vez de comentarios
+- Modular: cada archivo con una responsabilidad clara, fácil de probar por separado
+
+No implementes todo de una vez. Empieza solo con la Fase 1 y muéstrame el 
+resultado antes de seguir.
