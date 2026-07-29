@@ -1,45 +1,60 @@
-# [Project name]
+# Room Correction — Acoustic DSP Workbench
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A room acoustic correction app inspired by Dirac Live. Measures the frequency response of a room and speaker system via a sine sweep, designs a FIR correction filter, and exports it for real-time playback via CamillaDSP.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- **UI** — `pnpm --filter @workspace/room-correction-ui run dev` (Vite, reads `PORT`)
+- **API** — `pnpm --filter @workspace/api-server run dev` (Express 5, reads `PORT`)
+- Typecheck all packages: `pnpm run typecheck`
+- Build all packages: `pnpm run build`
+- Regenerate API hooks and Zod schemas: `pnpm --filter @workspace/api-spec run codegen`
+- Python deps: managed by `uv` — run `uv sync` to install; deps declared in `pyproject.toml`
+
+No database is required — the project stores measurements and filters as `.npz`/`.wav` files under `room-correction/measurements/` and `room-correction/filters/`.
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- **Monorepo**: pnpm workspaces, Node.js 24, TypeScript 5.9
+- **API**: Express 5 (`artifacts/api-server`) — bridges HTTP to Python via child_process
+- **UI**: React + Vite + Tailwind + shadcn/ui (`artifacts/room-correction-ui`)
+- **DSP engine**: Python 3.11 with numpy, scipy, sounddevice, matplotlib (`room-correction/`)
+- **Validation**: Zod v4 + Orval-generated types from OpenAPI spec (`lib/api-spec/openapi.yaml`)
+- **Runtime playback**: CamillaDSP (external, installed separately on host)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `room-correction/analyzer/` — Python DSP modules (capture, deconvolution, IR analysis, filter design, CamillaDSP export, plots)
+- `room-correction/ui/api_helper.py` — CLI bridge; Express routes call this via `spawn("python3", [...])`
+- `artifacts/api-server/src/routes/measurement.ts` — all `/api/measurement/*` routes
+- `lib/api-spec/openapi.yaml` — source of truth for the API contract
+- `lib/api-zod/` and `lib/api-client-react/` — generated Zod schemas and React Query hooks
+- `room-correction/measurements/` — saved sweep recordings and impulse responses (`.npz`)
+- `room-correction/filters/` — exported FIR filter files (`.npz`, `.wav`, `.raw`)
+- `room-correction/runtime/` — generated CamillaDSP YAML config
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- The Express API server does not call Python directly; it shells out to `room-correction/ui/api_helper.py` with a subcommand string, keeping Python and Node decoupled.
+- Audio I/O via `sounddevice` requires PortAudio — provided by `replit.nix` (`portaudio` package). Replit's sandbox has no real audio hardware, so actual sweep capture must run on a local machine.
+- No database; persistence is file-based (`.npz` for arrays, `.wav` for filter audio, YAML for CamillaDSP config).
+- API types are code-generated from the OpenAPI spec — never hand-edit `lib/api-zod/` or `lib/api-client-react/src/generated/`; run codegen instead.
+- CamillaDSP is out-of-process and installed separately; this app only generates its config and filter files.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
+Three-phase workflow exposed via a web UI:
+1. **Measurement** — trigger a sine sweep, capture the room response, compute the impulse response and frequency response chart.
+2. **Filter Design** — load the impulse response, apply windowing and minimum-phase extraction, design a FIR correction filter, show before/after frequency response.
+3. **Export** — write the FIR filter as `.wav`/`.raw` and generate a CamillaDSP YAML config for real-time playback.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- `sounddevice` requires real audio hardware; the sweep capture will fail inside Replit's cloud sandbox. Use the Python CLI runners (`run_phase1.py`, `run_phase2.py`, `run_phase3.py`) on a local machine to generate measurements, then upload the `.npz` files to `room-correction/measurements/` and continue with filter design + export via the web UI.
+- Python packages are managed by `uv`. If `python3` can't find `numpy`/`scipy`, run `uv sync` from the workspace root first.
+- After editing the OpenAPI spec, always run codegen before running the API server or the TypeScript build will fail.
 
-## Pointers
+## User preferences
 
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- No comments in code — prefer clear naming over inline comments.
+- Modular: each file has one clear responsibility.
