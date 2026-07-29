@@ -1,0 +1,29 @@
+devices:
+  samplerate: 48000
+  chunksize: 1024
+  capture:
+    type: Alsa
+    channels: 2
+    device: hw:0,0
+    format: S32LE
+  playback:
+    type: Alsa
+    channels: 2
+    device: hw:0,1
+    format: S32LE
+filters:
+  room_correction:
+    type: Conv
+    parameters:
+      type: FLOAT32LE
+      filename: /home/runner/workspace/room-correction/filters/correction_filter.raw
+      channel: 0
+pipeline:
+- type: Filter
+  channel: 0
+  names:
+  - room_correction
+- type: Filter
+  channel: 1
+  names:
+  - room_correction

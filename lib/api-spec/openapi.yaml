@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Room Acoustic Correction API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: measurement
+    description: Acoustic measurement operations
 paths:
   /healthz:
     get:
@@ -24,13 +26,241 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /measurement/status:
+    get:
+      operationId: getMeasurementStatus
+      tags: [measurement]
+      summary: Get measurement and filter availability
+      responses:
+        "200":
+          description: Current status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeasurementStatus"
+
+  /measurement/start:
+    post:
+      operationId: startMeasurement
+      tags: [measurement]
+      summary: Start a new acoustic sweep measurement
+      responses:
+        "202":
+          description: Measurement started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStatus"
+        "409":
+          description: Measurement already running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /measurement/job:
+    get:
+      operationId: getMeasurementJob
+      tags: [measurement]
+      summary: Poll the running measurement job status
+      responses:
+        "200":
+          description: Job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStatus"
+
+  /measurement/frequency-response:
+    get:
+      operationId: getFrequencyResponse
+      tags: [measurement]
+      summary: Get raw and smoothed frequency response data
+      responses:
+        "200":
+          description: Frequency response arrays
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrequencyResponse"
+        "404":
+          description: No measurement available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /measurement/filter/design:
+    post:
+      operationId: designFilter
+      tags: [measurement]
+      summary: Design the FIR correction filter from the last measurement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FilterConfig"
+      responses:
+        "200":
+          description: Filter designed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilterResult"
+        "404":
+          description: No measurement available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /measurement/filter/corrected-response:
+    get:
+      operationId: getCorrectedResponse
+      tags: [measurement]
+      summary: Get before/after frequency responses for the current filter
+      responses:
+        "200":
+          description: Before and after frequency responses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CorrectedResponse"
+        "404":
+          description: No filter available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /measurement/export:
+    post:
+      operationId: exportCamillaDsp
+      tags: [measurement]
+      summary: Export filter to CamillaDSP WAV + config YAML
+      responses:
+        "200":
+          description: Export completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportResult"
+        "404":
+          description: No filter available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    MeasurementStatus:
+      type: object
+      required: [hasMeasurement, hasFilter, isMeasuring, lastMeasuredAt]
+      properties:
+        hasMeasurement:
+          type: boolean
+        hasFilter:
+          type: boolean
+        isMeasuring:
+          type: boolean
+        lastMeasuredAt:
+          type: ["string", "null"]
+
+    JobStatus:
+      type: object
+      required: [running, exitCode, log]
+      properties:
+        running:
+          type: boolean
+        exitCode:
+          type: ["number", "null"]
+        log:
+          type: string
+
+    FrequencyResponse:
+      type: object
+      required: [freqs, magnitudeDb, smoothedDb]
+      properties:
+        freqs:
+          type: array
+          items:
+            type: number
+        magnitudeDb:
+          type: array
+          items:
+            type: number
+        smoothedDb:
+          type: array
+          items:
+            type: number
+
+    CorrectedResponse:
+      type: object
+      required: [freqs, beforeDb, afterDb]
+      properties:
+        freqs:
+          type: array
+          items:
+            type: number
+        beforeDb:
+          type: array
+          items:
+            type: number
+        afterDb:
+          type: array
+          items:
+            type: number
+
+    FilterConfig:
+      type: object
+      properties:
+        numTaps:
+          type: number
+          default: 4095
+        targetStyle:
+          type: string
+          default: flat
+        maxBoostDb:
+          type: number
+          default: 12
+
+    FilterResult:
+      type: object
+      required: [success, numTaps]
+      properties:
+        success:
+          type: boolean
+        numTaps:
+          type: number
+
+    ExportResult:
+      type: object
+      required: [success, filterWavPath, filterRawPath, configPath, camillaDspCommand]
+      properties:
+        success:
+          type: boolean
+        filterWavPath:
+          type: string
+        filterRawPath:
+          type: string
+        configPath:
+          type: string
+        camillaDspCommand:
+          type: string

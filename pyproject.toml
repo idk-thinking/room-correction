@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 dependencies = [
     "matplotlib>=3.11.1",
     "numpy>=2.4.6",
+    "pyyaml>=6.0.3",
     "scipy>=1.17.1",
     "sounddevice>=0.5.5",
 ]

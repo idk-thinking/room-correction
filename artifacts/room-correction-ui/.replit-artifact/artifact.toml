@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Room Correction"
+version = "1.0.0"
+id = "artifacts/room-correction-ui"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22048
+
+[services.development]
+run = "pnpm --filter @workspace/room-correction-ui run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/room-correction-ui", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/room-correction-ui/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22048"
+BASE_PATH = "/"
